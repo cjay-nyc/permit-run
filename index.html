@@ -125,7 +125,8 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
 .bottom{position:absolute;left:50%;bottom:clamp(12px,8vh,96px);transform:translateX(-50%);display:none}
 .bottom.on{display:block}
 
-#mute{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:15;min-height:44px;padding:0 14px;border-radius:22px;background:rgba(10,10,12,.6);color:#fff;font:600 clamp(13px,1.2vw,18px)/1 Inter,system-ui,sans-serif}
+#mute{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:15;min-height:44px;padding:0 14px;border-radius:22px;background:rgba(10,10,12,.6);color:#fff;font:600 clamp(13px,1.2vw,18px)/1 Inter,system-ui,sans-serif}
+body[data-screen=drive] #mute{top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
 #turn{position:fixed;inset:0;z-index:20;background:#000;display:none;place-items:center;text-align:center;padding:24px;font-size:18px}
 @media (orientation:portrait) and (max-width:820px){#turn{display:grid}}
 @media (max-height:500px){#tl{gap:8px}#answers button{min-height:40px}}
@@ -334,7 +335,7 @@ function renderProgress(){
 
 /* ---- screens ---- */
 function show(id){
-  screen = id;
+  screen = id; document.body.dataset.screen = id;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   $('stage').classList.toggle('gray', id === 'over');
   const video = ['drive','over','pass'].includes(id);
@@ -367,8 +368,16 @@ function newRun(practice){
   order = practice ? cur.qs.slice().sort(() => Math.random() - .5).slice(0, RUN) : pickRun(cur.qs);
   i = 0; stars = 0; streak = 0; right = 0; answered = 0; cash = 0; checkpoint = 0; missed = [];
 }
+/* camera cycles every 3 questions: chase, left side, passenger seat */
+const SHOTS = ['', '-side', '-int'];
+function shot(){
+  const src = 'img/screens/' + cur.id + SHOTS[Math.floor(i / 3) % SHOTS.length] + '.jpg';
+  if (!$('scene').src.endsWith(src)) $('scene').src = src;
+  SHOTS.forEach(s => { new Image().src = 'img/screens/' + cur.id + s + '.jpg'; });
+}
 function ask(){
   const q = order[i];
+  shot();
   $('cash').textContent = '$' + cash.toLocaleString('en-US');
   $('sub').innerHTML = keyword(q);
   $('answers').innerHTML = q.c.map((c, k) => `<button data-k="${k}"><span class="n">${k + 1}</span>${esc(c)}</button>`).join('');
@@ -424,7 +433,7 @@ function passed(){
 }
 function startDrive(){
   sfx('seatbelt', .6); setTimeout(() => sfx('engine-start', .5), 700);
-  $('scene').src = 'img/screens/' + cur.id + '.jpg'; show('drive'); ask();
+  show('drive'); ask();
 }
 function brief(){
   newRun(); show('brief');
