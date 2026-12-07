@@ -32,6 +32,9 @@ html,body{margin:0;height:100%;background:#000;color:var(--w);font:500 16px/1.4 
 .stage{position:fixed;inset:0;overflow:hidden;background:#000}
 .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:filter .5s}
 .gray .bg{filter:grayscale(1) brightness(.75)}
+#scene{animation:drift 26s ease-in-out infinite alternate;transform-origin:50% 60%}
+@keyframes drift{from{transform:scale(1)}to{transform:scale(1.06) translateY(-1%)}}
+@media (prefers-reduced-motion:reduce){#scene{animation:none}}
 .screen{position:absolute;inset:0;display:none;z-index:3}
 .screen.on{display:block}
 .pad{position:absolute;inset:max(var(--m),env(safe-area-inset-top)) max(var(--m),env(safe-area-inset-right)) max(var(--m),env(safe-area-inset-bottom)) max(var(--m),env(safe-area-inset-left))}
@@ -122,6 +125,7 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
 .bottom{position:absolute;left:50%;bottom:clamp(12px,8vh,96px);transform:translateX(-50%);display:none}
 .bottom.on{display:block}
 
+#mute{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:15;min-height:44px;padding:0 14px;border-radius:22px;background:rgba(10,10,12,.6);color:#fff;font:600 clamp(13px,1.2vw,18px)/1 Inter,system-ui,sans-serif}
 #turn{position:fixed;inset:0;z-index:20;background:#000;display:none;place-items:center;text-align:center;padding:24px;font-size:18px}
 @media (orientation:portrait) and (max-width:820px){#turn{display:grid}}
 @media (max-height:500px){#tl{gap:8px}#answers button{min-height:40px}}
@@ -130,8 +134,8 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
 </head>
 <body>
 <div class="stage" id="stage">
-  <img class="bg" id="art" src="img/keyart.jpg" alt="Emily holding car keys beside her red sedan on a Chico street at dusk">
-  <video class="bg" id="clip" src="drive.mp4" muted loop playsinline preload="auto" hidden></video>
+  <img class="bg" id="art" src="img/splash.jpg" alt="Emily spinning her car keys beside her red Chevy on a Chico street">
+  <img class="bg" id="scene" alt="" hidden>
   <div class="lights" id="lights"></div>
 
   <section class="screen on" id="load">
@@ -200,6 +204,7 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
     <button class="cta sh bottom on" id="again"><span class="key">&#8629;</span>Missions</button>
   </section>
 </div>
+<button id="mute" aria-pressed="false">Sound on</button>
 <div id="turn">Turn your phone sideways to drive.</div>
 <script src="missions.js"></script>
 <script>
@@ -214,6 +219,21 @@ let order = [], i = 0, stars = 0, streak = 0, right = 0, answered = 0, cash = 0,
 
 /* ---- sound: Web Audio, unlocked by the first tap (iOS and the artifact frame block delayed <audio> plays) ---- */
 const AC = new (window.AudioContext || window.webkitAudioContext)();
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch(e) {}
+const MASTER = AC.createGain(); MASTER.connect(AC.destination);
+let muted = false; try { muted = localStorage.getItem('permitrun.mute') === '1'; } catch(e) {}
+function setMute(m){
+  muted = m; MASTER.gain.value = m ? 0 : 1;
+  try { localStorage.setItem('permitrun.mute', m ? '1' : '0'); } catch(e) {}
+  const b = document.getElementById('mute'); if (b){ b.textContent = m ? 'Sound off' : 'Sound on'; b.setAttribute('aria-pressed', String(m)); }
+}
+let unlocked = false;
+function unlock(){
+  if (AC.state !== 'running') AC.resume();
+  if (unlocked) return; unlocked = true;
+  // a silent HTML audio play switches iOS to playback mode so the ringer switch does not mute the game
+  try { const a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='); a.play().catch(() => {}); } catch(e) {}
+}
 const BUF = {}, LOOPS = {};
 function load(key, url){
   if (!BUF[key]) BUF[key] = fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).catch(() => null);
@@ -223,7 +243,7 @@ function load(key, url){
   .forEach(n => load(n, 'sfx/' + n + '.mp3'));
 function node(buf, vol, loopIt){
   const src = AC.createBufferSource(), g = AC.createGain();
-  src.buffer = buf; src.loop = !!loopIt; g.gain.value = vol; src.connect(g).connect(AC.destination); src.start();
+  src.buffer = buf; src.loop = !!loopIt; g.gain.value = vol; src.connect(g).connect(MASTER); src.start();
   return {src, g};
 }
 function sfx(n, vol = .7, max = 0){
@@ -242,8 +262,10 @@ function say(name){
   load('dad/' + name, 'dad/' + name + '.mp3').then(buf => { if (!buf) return; try { voice && voice.stop(); } catch(e) {} voice = node(buf, 1).src; });
 }
 const pick = (p, n) => p + '-' + (1 + Math.floor(Math.random() * n));
-document.addEventListener('pointerdown', () => { if (AC.state !== 'running') AC.resume(); }, true);
-document.addEventListener('keydown', () => { if (AC.state !== 'running') AC.resume(); }, true);
+document.addEventListener('pointerdown', unlock, true);
+document.addEventListener('keydown', e => { unlock(); if (e.key === 'm' || e.key === 'M') setMute(!muted); }, true);
+document.getElementById('mute').onclick = () => setMute(!muted);
+setMute(muted);
 
 /* ---- progress: Leitner boxes (wrong = box 0, due now; right moves up a box: 1, 3, 7, 21 days) ---- */
 const DAY = 864e5, WAIT = [0, 1, 3, 7, 21], LEARNED = 3, KEY = 'permitrun.v1';
@@ -316,7 +338,7 @@ function show(id){
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   $('stage').classList.toggle('gray', id === 'over');
   const video = ['drive','over','pass'].includes(id);
-  $('art').hidden = video; $('clip').hidden = !video;
+  $('art').hidden = video; $('scene').hidden = !video;
 }
 function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
 function drawStars(flash){
@@ -386,7 +408,7 @@ function advance(){
 }
 function stopLoops(){ loop('siren-distant', 0); loop('heartbeat', 0); }
 function pulledOver(){
-  stopLoops(); $('clip').pause(); logGame('pulled');
+  stopLoops(); logGame('pulled');
   sfx('freeze-stop', .6); sfx('shutter', .6); setTimeout(() => sfx('whoosh-heavy', .5), 120);
   const seen = new Set();
   $('ticketList').innerHTML = missed.filter(q => !seen.has(q.why) && seen.add(q.why))
@@ -396,13 +418,13 @@ function pulledOver(){
   setTimeout(() => { $('overBand').hidden = true; $('ticket').classList.add('on'); $('retry').classList.add('on'); sfx('radio-end', .6); }, 2600);
 }
 function passed(){
-  stopLoops(); $('clip').pause(); logGame('passed');
+  stopLoops(); logGame('passed');
   $('payout').textContent = '+$' + cash.toLocaleString('en-US') + '   ' + right + ' of ' + order.length + ' right';
   sfx('win-brass', .6); show('pass'); setTimeout(() => say(pick('passed', 4)), 1200);
 }
 function startDrive(){
   sfx('seatbelt', .6); setTimeout(() => sfx('engine-start', .5), 700);
-  const v = $('clip'); v.play().catch(() => {}); show('drive'); ask();
+  $('scene').src = 'img/screens/' + cur.id + '.jpg'; show('drive'); ask();
 }
 function brief(){
   newRun(); show('brief');
