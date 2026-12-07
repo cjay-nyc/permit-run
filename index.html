@@ -25,7 +25,7 @@ Mission passed: gold lettering on a faint dark band + payout.
 Color: white; pink is the only accent; red only for police / pulled over. Live text is Inter.
 */
 :root{color-scheme:dark;--w:#fff;--pink:#F2559B;--red:#C81E2D;--gold:#E5B23A;--box:rgba(10,10,12,.75);
-  --m:clamp(14px,2.5vw,48px);--fs:clamp(15px,1.7vw,32px);--fa:clamp(14px,1.25vw,24px)}
+  --m:clamp(14px,2.5vw,48px);--fs:clamp(18px,2.5vw,48px);--fa:clamp(17px,2vw,38px)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:var(--w);font:500 16px/1.4 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -73,7 +73,7 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
 .bar{height:clamp(3px,.28vw,5px);border-radius:2px;background:rgba(255,255,255,.24);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:rgba(255,255,255,.92);transition:width .4s}
 .box{background:var(--box);border-radius:4px;padding:clamp(8px,1vw,20px) clamp(10px,1.05vw,20px)}
-#tl{position:absolute;left:0;top:0;display:grid;gap:clamp(10px,1.8vw,36px);justify-items:start;max-width:min(46vw,560px)}
+#tl{position:absolute;left:0;top:0;display:grid;gap:clamp(10px,1.8vw,36px);justify-items:start;max-width:min(52vw,820px)}
 #answers{display:grid;font-size:var(--fa)}
 #answers button{display:flex;align-items:center;text-align:left;min-height:max(40px,calc(var(--fa) * 1.9));padding:0 .25em;border-radius:3px;font-weight:500}
 @media (hover:hover) and (pointer:fine){#answers button:hover{background:rgba(255,255,255,.08)}}
@@ -81,7 +81,7 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
 #answers button.right{color:var(--w);background:rgba(255,255,255,.14)}
 #answers button.right .n::after{content:""}
 #answers button.wrong{color:rgba(255,255,255,.45);text-decoration:line-through}
-#rule{display:none;font-size:var(--fa);max-width:min(46vw,560px)}
+#rule{display:none;font-size:var(--fa);max-width:min(52vw,820px)}
 #rule.on{display:grid;gap:.35em}
 #rule .h{font-weight:700}
 #rule .y{opacity:.82}
@@ -97,7 +97,7 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
 #map svg{width:100%;height:100%;display:block}
 #map .pan{animation:pan 24s linear infinite alternate}
 @keyframes pan{to{transform:translate(-14px,10px)}}
-#sub{position:absolute;left:50%;bottom:clamp(4px,3.5vh,48px);transform:translateX(-50%);width:min(64vw,1100px);text-align:center;font-weight:600;font-size:var(--fs);text-wrap:balance;margin:0}
+#sub{position:absolute;left:50%;bottom:clamp(4px,3.5vh,48px);transform:translateX(-50%);width:min(72vw,1400px);text-align:center;font-weight:600;font-size:var(--fs);text-wrap:balance;margin:0}
 #sub em{font-style:normal;color:var(--pink)}
 #toast{position:absolute;left:50%;top:clamp(8px,4vh,40px);transform:translateX(-50%);font-weight:600;font-size:var(--fa);opacity:0;transition:opacity .25s;white-space:nowrap;pointer-events:none}
 #toast.on{opacity:1}
