@@ -369,8 +369,8 @@ function newRun(practice){
   order = practice ? cur.qs.slice().sort(() => Math.random() - .5).slice(0, RUN) : pickRun(cur.qs);
   i = 0; stars = 0; streak = 0; right = 0; answered = 0; cash = 0; checkpoint = 0; missed = [];
 }
-/* camera cycles every 3 questions: chase, left side (passenger-seat '-int' shots held until her face is right) */
-const SHOTS = ['', '-side'];
+/* camera cycles every 3 questions: chase, left side, dashboard camera on Emily ('-int', Azure edit of her real photo) */
+const SHOTS = ['', '-side', '-int'];
 function shot(){
   const src = 'img/screens/' + cur.id + SHOTS[Math.floor(i / 3) % SHOTS.length] + '.jpg';
   if (!$('scene').src.endsWith(src)) $('scene').src = src;
