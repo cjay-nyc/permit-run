@@ -49,6 +49,14 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .loading{display:flex;align-items:center;font-size:var(--fa)}
 .small{font-size:clamp(12px,1vw,18px);opacity:.8;min-height:44px}
+#pickBox{position:absolute;left:0;top:0;width:min(520px,60vw);max-height:100%;overflow:auto;font-size:var(--fa)}
+#pickBox h2{margin:0 0 .4em;font-size:1em;font-weight:700}
+#missions{display:grid}
+#missions button{display:grid;grid-template-columns:1.8em minmax(0,1fr) auto;align-items:center;gap:.4em;text-align:left;min-height:max(40px,calc(var(--fa) * 1.9));padding:0 .25em;border-radius:3px}
+#missions button .d{opacity:.7;font-size:.85em;white-space:nowrap}
+#missions button .d.hot{opacity:1;color:var(--pink)}
+#missions button.sug{background:rgba(255,255,255,.12)}
+@media (hover:hover) and (pointer:fine){#missions button:hover{background:rgba(255,255,255,.08)}}
 #credits,#progress{position:absolute;right:0;bottom:56px;max-width:min(560px,70vw);background:var(--box);border-radius:4px;padding:14px 18px;font-size:clamp(12px,1vw,16px);display:none}
 #credits.on,#progress.on{display:block}
 #progress{width:min(520px,80vw);max-height:calc(100% - 64px);overflow:auto;font-size:clamp(13px,1.1vw,18px)}
@@ -134,10 +142,16 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
         <button class="cta small sh" id="showProgress">Progress</button>
         <button class="cta small sh" id="showCredits">Credits</button>
         <div class="loading sh" id="loading"><span class="spin"></span>Loading</div>
-        <button class="cta sh" id="start" hidden><span class="key">&#8629;</span>Start mission 1</button>
+        <button class="cta sh" id="start" hidden><span class="key">&#8629;</span>Start</button>
       </div>
       <div id="credits"></div>
       <div id="progress" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="screen" id="pick">
+    <div class="pad">
+      <div class="box" id="pickBox"><h2>Missions</h2><div id="missions" role="group" aria-label="Missions"></div></div>
     </div>
   </section>
 
@@ -145,7 +159,7 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
     <div class="pad">
       <div id="tlb" style="position:absolute;left:0;top:0;display:grid;gap:12px;justify-items:start">
         <div class="box" style="font-size:var(--fa);max-width:min(46vw,560px)">
-          <div style="font-weight:700">Mission 1: First Wheels</div>
+          <div style="font-weight:700" id="briefTitle"></div>
           <div style="opacity:.82;margin:.3em 0 .6em" id="briefText"></div>
           <button class="cta" id="drivego"><span class="key">&#8629;</span>Drive</button>
           <button class="cta" id="practice" hidden>Practice anyway</button>
@@ -183,18 +197,19 @@ button:focus-visible{outline:2px solid var(--w);outline-offset:3px}
 
   <section class="screen" id="pass">
     <div class="band"><img src="img/mission-passed.png" alt="Mission passed"><div class="sh" id="payout"></div></div>
-    <button class="cta sh bottom on" id="again"><span class="key">&#8629;</span>Play again</button>
+    <button class="cta sh bottom on" id="again"><span class="key">&#8629;</span>Missions</button>
   </section>
 </div>
 <div id="turn">Turn your phone sideways to drive.</div>
-<script src="m01.js"></script>
+<script src="missions.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const RUN = 10, CHECKS = [4, 8], MAXSTAR = 5;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STOP = new Set('what which when where should your have does with that this from must than they them before after there about into most other only every'.split(' '));
-const DAD = {'m01-intro': 'First job: the basics. Signals, horn, headlights. Easy money. Go.'};
+const MS = window.MISSIONS;
+let cur = MS[0];
 let order = [], i = 0, stars = 0, streak = 0, right = 0, answered = 0, cash = 0, checkpoint = 0, missed = [], screen = 'load';
 
 /* ---- sound: Web Audio, unlocked by the first tap (iOS and the artifact frame block delayed <audio> plays) ---- */
@@ -281,16 +296,17 @@ const fmtDate = t => new Date(t).toLocaleDateString('en-US', {month: 'short', da
 const fmtTime = t => new Date(t).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
 function nextDue(pool){ const t = pool.map(q => box(q.id)).filter(Boolean).map(b => b.due).filter(d => d > Date.now()); return t.length ? Math.min(...t) : null; }
 function logGame(result){
-  P.games.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), mission: 'm01', result,
+  P.games.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), mission: cur.id, result,
     asked: answered, right, wrong: missed.map(q => q.id), stars});
   P.games = P.games.slice(-300); saveLocal(); saveShared();
 }
 function renderProgress(){
-  const pool = window.M01, now = Date.now();
-  const dueNow = pool.filter(q => isDue(q, now)).length;
-  const rows = P.games.slice(-30).reverse().map(g => `<tr><td>${esc(fmtDate(g.at))}, ${esc(fmtTime(g.at))}</td><td class="${g.result === 'pulled' ? 'pull' : ''}">${g.result === 'pulled' ? 'Pulled over' : 'Passed'}</td><td class="n">${+g.right} of ${+g.asked}</td></tr>`).join('');
-  $('progress').innerHTML = `<h3>Mission 1: First Wheels</h3><p class="meta">${learned(pool)} of ${pool.length} learned, ${dueNow} to work on now</p>`
-    + (rows ? `<table>${rows}</table>` : '<p class="meta">No games yet.</p>')
+  const now = Date.now(), all = MS.flatMap(m => m.qs);
+  const titleOf = id => (MS.find(m => m.id === id) || {title: id}).title;
+  const mrows = MS.map((m, k) => `<tr><td>${k + 1}. ${esc(m.title)}</td><td class="n">${learned(m.qs)} of ${m.qs.length} learned</td><td class="n">${m.qs.filter(q => isDue(q, now)).length} to work on</td></tr>`).join('');
+  const rows = P.games.slice(-30).reverse().map(g => `<tr><td>${esc(fmtDate(g.at))}, ${esc(fmtTime(g.at))}<br><span style="opacity:.7">${esc(titleOf(g.mission))}</span></td><td class="${g.result === 'pulled' ? 'pull' : ''}">${g.result === 'pulled' ? 'Pulled over' : 'Passed'}</td><td class="n">${+g.right} of ${+g.asked}</td></tr>`).join('');
+  $('progress').innerHTML = `<h3>Progress</h3><p class="meta">${learned(all)} of ${all.length} questions learned</p><table>${mrows}</table>`
+    + `<h3 style="margin-top:1em">Games</h3>` + (rows ? `<table>${rows}</table>` : '<p class="meta">No games yet.</p>')
     + `<p class="note">${sync === 'shared' ? 'Saved on this device and for Dad to see.' : 'Saved on this device.'}</p>`;
 }
 
@@ -312,7 +328,7 @@ function drawStars(flash){
 }
 function bars(){
   $('b1').style.width = (100 * i / order.length) + '%';                 // mission progress
-  $('b2').style.width = (100 * learned(window.M01) / window.M01.length) + '%';  // test-ready: share of the mission learned
+  $('b2').style.width = (100 * learned(cur.qs) / cur.qs.length) + '%';  // test-ready: share of the mission learned
   $('b3').style.width = (100 * Math.min(streak, 3) / 3) + '%';           // streak toward cooling a star
 }
 function keyword(q){
@@ -326,7 +342,7 @@ const ruleName = q => (q.h.length > 40 || /^Section\s/.test(q.h)) ? 'Handbook ru
 
 /* ---- game ---- */
 function newRun(practice){
-  order = practice ? window.M01.slice().sort(() => Math.random() - .5).slice(0, RUN) : pickRun(window.M01);
+  order = practice ? cur.qs.slice().sort(() => Math.random() - .5).slice(0, RUN) : pickRun(cur.qs);
   i = 0; stars = 0; streak = 0; right = 0; answered = 0; cash = 0; checkpoint = 0; missed = [];
 }
 function ask(){
@@ -390,11 +406,19 @@ function startDrive(){
 }
 function brief(){
   newRun(); show('brief');
-  const n = order.length, nd = nextDue(window.M01);
+  const n = order.length, nd = nextDue(cur.qs);
+  $('briefTitle').textContent = 'Mission ' + (MS.indexOf(cur) + 1) + ': ' + cur.title;
   $('briefText').textContent = n
-    ? `Permit rules, steering, signals, horn and headlights. ${n} question${n > 1 ? 's' : ''} to work on. Five stars and you get pulled over.`
+    ? `${cur.brief} ${n} question${n > 1 ? 's' : ''} to work on. Five stars and you get pulled over.`
     : `All caught up on this mission. Next review ${nd ? fmtDate(nd) : 'soon'}.`;
-  $('drivego').hidden = !n; $('practice').hidden = !!n; $('dadtext').textContent = DAD['m01-intro']; sfx('phone-vibrate', .6); setTimeout(() => say('m01-intro'), 700); }
+  $('drivego').hidden = !n; $('practice').hidden = !!n; $('dadtext').textContent = cur.dad; sfx('phone-vibrate', .6); setTimeout(() => say(cur.id + '-intro'), 700); }
+function pickScreen(){
+  const now = Date.now(), dueOf = m => m.qs.filter(q => isDue(q, now)).length;
+  const sug = MS.find(m => dueOf(m) > 0) || MS[0];
+  $('missions').innerHTML = MS.map((m, k) => { const d = dueOf(m); return `<button data-m="${k}" class="${m === sug ? 'sug' : ''}"><span>${k + 1}</span><span>${esc(m.title)}</span><span class="d ${d ? 'hot' : ''}">${d ? d + ' to work on' : 'Caught up'}</span></button>`; }).join('');
+  show('pick');
+  const b = $('missions').querySelector('.sug'); if (b) b.scrollIntoView({block: 'nearest'});
+}
 
 $('credits').textContent = window.CREDIT + ' Questions written from it. Sound effects: Freesound creators (CC0). Title lettering: Pricedown by Typodermic. Key art and footage made with Higgsfield. Dad voiced by Dad.';
 $('showCredits').onclick = () => { $('progress').classList.remove('on'); $('credits').classList.toggle('on'); };
@@ -404,16 +428,17 @@ function fullscreen(){
 }
 $('showProgress').onclick = () => { $('credits').classList.remove('on'); renderProgress(); $('progress').classList.toggle('on'); };
 $('practice').onclick = () => { newRun(true); fullscreen(); startDrive(); };
-$('start').onclick = () => { fullscreen(); $('progress').classList.remove('on'); say('start-1'); setTimeout(brief, 2600); $('start').disabled = true; };
+$('start').onclick = () => { fullscreen(); $('progress').classList.remove('on'); say('start-1'); setTimeout(pickScreen, 1200); $('start').disabled = true; };
 $('drivego').onclick = () => { fullscreen(); startDrive(); };
 $('answers').onclick = e => { const b = e.target.closest('button'); if (b) answer(+b.dataset.k); };
 $('next').onclick = advance;
 $('retry').onclick = () => { i = checkpoint; stars = 0; streak = 0; missed = []; startDrive(); };
-$('again').onclick = () => { $('start').disabled = false; brief(); };
+$('again').onclick = () => { $('start').disabled = false; pickScreen(); };
+$('missions').onclick = e => { const b = e.target.closest('button'); if (b){ cur = MS[+b.dataset.m]; brief(); } };
 document.addEventListener('keydown', e => {
   if (screen === 'drive' && !$('rule').classList.contains('on') && ['1','2','3'].includes(e.key)) return answer(+e.key - 1);
   if (e.key !== 'Enter') return;
-  const target = {load: $('start'), brief: $('drivego').hidden ? $('practice') : $('drivego'), drive: $('rule').classList.contains('on') ? $('next') : null,
+  const target = {load: $('start'), pick: $('missions').querySelector('.sug'), brief: $('drivego').hidden ? $('practice') : $('drivego'), drive: $('rule').classList.contains('on') ? $('next') : null,
                   over: $('retry').classList.contains('on') ? $('retry') : null, pass: $('again')}[screen];
   if (target && !target.hidden && !target.disabled){ e.preventDefault(); target.click(); }
 });
